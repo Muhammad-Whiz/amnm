@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 200" role="img" aria-label="ABdullah Mine and Minerals — AM&amp;M">
+  <!-- AM&amp;M primary logo — for light backgrounds -->
+  <!-- The Monolith: isometric ore prism — mountain + mineral in three precise planes -->
+  <g transform="translate(24,20)">
+    <!-- shadow plinth -->
+    <ellipse cx="36" cy="152" rx="52" ry="8" fill="#0F2A43" opacity="0.10"/>
+    <!-- front face (navy) -->
+    <polygon points="8,52 48,52 48,144 8,144" fill="#12314E"/>
+    <!-- side face (slate) -->
+    <polygon points="48,52 88,28 88,120 48,144" fill="#2E4A66"/>
+    <!-- top face (champagne gold — the ore vein) -->
+    <polygon points="8,52 48,28 88,28 48,52" fill="#C9A227"/>
+    <!-- ore strata detail lines (front face) -->
+    <rect x="8" y="76" width="40" height="3" fill="#C9A227" opacity="0.55"/>
+    <rect x="8" y="94" width="40" height="2" fill="#FFFFFF" opacity="0.22"/>
+    <rect x="8" y="112" width="40" height="2" fill="#C9A227" opacity="0.35"/>
+    <!-- side strata -->
+    <polygon points="48,76 88,52 88,55 48,79" fill="#C9A227" opacity="0.40"/>
+    <polygon points="48,112 88,88 88,90 48,114" fill="#0B1E30" opacity="0.45"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="176" y="96" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="58" font-weight="800" letter-spacing="1" fill="#0F2A43">AM&amp;M</text>
+  <rect x="179" y="112" width="212" height="3" fill="#C9A227"/>
+  <text x="179" y="140" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="16.5" font-weight="600" letter-spacing="4.6" fill="#2E4A66">ABDULLAH MINE &amp; MINERALS</text>
+</svg>

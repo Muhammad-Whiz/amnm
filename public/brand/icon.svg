@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="AM&amp;M app icon">
+  <!-- AM&amp;M app icon master — deep navy plate, gold-edged monolith -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16375A"/>
+      <stop offset="1" stop-color="#0C2338"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#plate)"/>
+  <!-- subtle ground line -->
+  <rect x="212" y="768" width="600" height="10" rx="5" fill="#C9A227" opacity="0.35"/>
+  <!-- monolith centered: scale of mark viewBox 64 → ~560 wide block -->
+  <g transform="translate(272,212) scale(7.5)">
+    <!-- front face -->
+    <polygon points="4,16 24,16 24,58 4,58" fill="#1C4266"/>
+    <!-- side face -->
+    <polygon points="24,16 42,5 42,47 24,58" fill="#3D5F82"/>
+    <!-- top face -->
+    <polygon points="4,16 24,5 42,5 24,16" fill="#E9C64F"/>
+    <!-- ore strata -->
+    <rect x="4" y="27" width="20" height="2.4" fill="#E9C64F" opacity="0.6"/>
+    <rect x="4" y="35" width="20" height="1.6" fill="#FFFFFF" opacity="0.25"/>
+    <rect x="4" y="43" width="20" height="1.6" fill="#E9C64F" opacity="0.4"/>
+    <polygon points="24,27 42,16 42,17.6 24,28.6" fill="#E9C64F" opacity="0.45"/>
+    <polygon points="24,43 42,32 42,33.4 24,44.4" fill="#0B1E30" opacity="0.5"/>
+  </g>
+</svg>

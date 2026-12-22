@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 200" role="img" aria-label="ABdullah Mine and Minerals — AM&amp;M">
+  <!-- AM&amp;M dark-mode logo — for dark backgrounds -->
+  <g transform="translate(24,20)">
+    <ellipse cx="36" cy="152" rx="52" ry="8" fill="#E9C64F" opacity="0.08"/>
+    <polygon points="8,52 48,52 48,144 8,144" fill="#3D5F82"/>
+    <polygon points="48,52 88,28 88,120 48,144" fill="#6D8CAB"/>
+    <polygon points="8,52 48,28 88,28 48,52" fill="#E9C64F"/>
+    <rect x="8" y="76" width="40" height="3" fill="#E9C64F" opacity="0.60"/>
+    <rect x="8" y="94" width="40" height="2" fill="#FFFFFF" opacity="0.28"/>
+    <rect x="8" y="112" width="40" height="2" fill="#E9C64F" opacity="0.40"/>
+    <polygon points="48,76 88,52 88,55 48,79" fill="#E9C64F" opacity="0.45"/>
+    <polygon points="48,112 88,88 88,90 48,114" fill="#0B1E30" opacity="0.55"/>
+  </g>
+  <text x="176" y="96" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="58" font-weight="800" letter-spacing="1" fill="#F5F7FA">AM&amp;M</text>
+  <rect x="179" y="112" width="212" height="3" fill="#E9C64F"/>
+  <text x="179" y="140" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="16.5" font-weight="600" letter-spacing="4.6" fill="#9FB3C8">ABDULLAH MINE &amp; MINERALS</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 200" role="img" aria-label="ABdullah Mine and Minerals — AM&amp;M">
+  <!-- AM&amp;M monochrome logo — single ink color (uses currentColor) -->
+  <g transform="translate(24,20)" fill="currentColor">
+    <polygon points="8,52 48,52 48,144 8,144"/>
+    <polygon points="48,52 88,28 88,120 48,144" opacity="0.62"/>
+    <polygon points="8,52 48,28 88,28 48,52" opacity="0.85"/>
+  </g>
+  <text x="176" y="96" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="58" font-weight="800" letter-spacing="1" fill="currentColor">AM&amp;M</text>
+  <rect x="179" y="112" width="212" height="3" fill="currentColor" opacity="0.9"/>
+  <text x="179" y="140" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="16.5" font-weight="600" letter-spacing="4.6" fill="currentColor" opacity="0.75">ABDULLAH MINE &amp; MINERALS</text>
+</svg>

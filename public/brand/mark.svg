@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AM&amp;M monolith symbol">
+  <!-- AM&amp;M compact symbol — the Monolith (mark only) -->
+  <g transform="translate(4,0)">
+    <!-- front face (navy) -->
+    <polygon points="4,16 24,16 24,58 4,58" fill="#12314E"/>
+    <!-- side face (slate) -->
+    <polygon points="24,16 42,5 42,47 24,58" fill="#2E4A66"/>
+    <!-- top face (champagne gold) -->
+    <polygon points="4,16 24,5 42,5 24,16" fill="#C9A227"/>
+    <!-- ore strata -->
+    <rect x="4" y="27" width="20" height="2.4" fill="#C9A227" opacity="0.55"/>
+    <rect x="4" y="35" width="20" height="1.6" fill="#FFFFFF" opacity="0.22"/>
+    <rect x="4" y="43" width="20" height="1.6" fill="#C9A227" opacity="0.35"/>
+    <polygon points="24,27 42,16 42,17.6 24,28.6" fill="#C9A227" opacity="0.42"/>
+    <polygon points="24,43 42,32 42,33.4 24,44.4" fill="#0B1E30" opacity="0.45"/>
+  </g>
+</svg>

@@ -1,0 +1,749 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// ABdullah Mine & Minerals (AM&M) — Mining Operations & Financial Management
+// Database architecture (Turso / libSQL, SQLite-compatible)
+//
+// Conventions:
+//  • IDs are cuid strings (safe for offline-generated UUIDs → see clientUuid)
+//  • ALL money is stored as INTEGER PAISA (1 PKR = 100 paisa) → precise
+//    decimal arithmetic, no floating point (brief Part 7)
+//  • Durations stored as INTEGER MINUTES
+//  • Soft deletion via deletedAt (brief Part 10)
+//  • Every synced record carries clientUuid for idempotent retries (Part 11)
+// ═══════════════════════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL") // file:./db/custom.db (dev) | libsql adapter → Turso (prod)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 3/12 — Organization, Sites, Users, Roles, Permissions
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String // "ABdullah Mine & Minerals"
+  shortName String   @default("AM&M")
+  currency  String   @default("PKR")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sites     Site[]
+  users     User[]
+  roles     Role[]
+  settings  Setting[]
+  suppliers Supplier[] @relation("SupplierOrg")
+  customers Customer[] @relation("CustomerOrg")
+  sheets    DailySheet[]
+  expenses  Expense[]
+  incomes   Income[]
+  invoices  Invoice[]
+  accounts  FinancialAccount[]
+  journal   JournalEntry[]
+  ledger    LedgerLine[]
+  diary     JournalDiary[]
+  notes     Note[]
+  reminders Reminder[]
+}
+
+model Site {
+  id        String    @id @default(cuid())
+  orgId     String
+  name      String // "Lattrite Jabri Site"
+  location  String?
+  status    String    @default("ACTIVE") // ACTIVE | ARCHIVED
+  isDefault Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  archivedAt DateTime?
+
+  org         Organization @relation(fields: [orgId], references: [id])
+  assignments SiteAssignment[]
+  sheets      DailySheet[]
+  expenses    Expense[]
+  incomes     Income[]
+  invoices    Invoice[]
+  machines    Machine[]
+  operators   Operator[]
+  drivers     Driver[]
+  trucks      Truck[]
+  suppliers   Supplier[]
+  customers   Customer[]
+  diary       JournalDiary[]
+  notes       Note[]
+  reminders   Reminder[]
+  rateConfigs RateConfig[]
+
+  @@index([orgId, status])
+}
+
+// ── Users & security ────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id @default(cuid())
+  orgId            String
+  username         String    @unique
+  email            String?
+  phone            String?
+  fullName         String // "Abdullah Mughal"
+  passwordHash     String // scrypt, never plaintext (Part 4)
+  position         String    @default("") // "Owner", "Supervisor", "Operator"…
+  isSupreme        Boolean   @default(false) // SUPREME OWNER protection (Part 3)
+  status           String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean   @default(false)
+  mustChangePwd    Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  lastLoginAt      DateTime?
+  deletedAt        DateTime?
+
+  org             Organization     @relation(fields: [orgId], references: [id])
+  roleId          String?
+  role            Role?            @relation(fields: [roleId], references: [id])
+  assignments     SiteAssignment[]
+  sessions        Session[]
+  recoveryCodes   RecoveryCode[]
+  resetTokens     PasswordResetToken[]
+  permissionGrant PermissionOverride[]
+  enteredSheets   DailySheet[]         @relation("SheetEnteredBy")
+  approvedSheets  DailySheet[]         @relation("SheetApprovedBy")
+  enteredExpenses Expense[]            @relation("ExpenseEnteredBy")
+  approvedExpenses Expense[]           @relation("ExpenseApprovedBy")
+  enteredIncomes  Income[]
+  diary           JournalDiary[]
+  notes           Note[]
+  reminders       Reminder[]
+  auditLogs       AuditLog[]
+  recordVersions  RecordVersion[]
+  ledgerLines     LedgerLine[]
+
+  @@index([orgId])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  orgId       String
+  name        String // "Supervisor", "Accountant", custom groups
+  description String   @default("")
+  // Granular permission keys enforced SERVER-side (Part 3), e.g.
+  // ["sheets.write","expenses.write","accounting.view","users.manage"]
+  permissions String // JSON array of permission keys
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  org   Organization @relation(fields: [orgId], references: [id])
+  users User[]
+
+  @@unique([orgId, name])
+}
+
+model SiteAssignment {
+  id     String @id @default(cuid())
+  userId String
+  siteId String
+
+  user User @relation(fields: [userId], references: [id])
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@unique([userId, siteId])
+}
+
+// Per-user permission grants/denies on top of role (granular, Part 3)
+model PermissionOverride {
+  id        String @id @default(cuid())
+  userId    String
+  permKey   String // "sheets.write", "accounting.view", …
+  effect    String @default("ALLOW") // ALLOW | DENY
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, permKey])
+}
+
+// ── Sessions & recovery (Part 4) ────────────────────────────────────────────
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique // sha256 of opaque token; raw token only in cookie
+  device    String    @default("")
+  ip        String    @default("")
+  createdAt DateTime  @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// ── Audit trail & revisions (Part 10) ───────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  orgId      String
+  actorId    String?
+  siteId     String?
+  action     String // "user.login", "expense.create", "rate.update"…
+  entityType String?
+  entityId   String?
+  meta       String   @default("{}") // JSON details
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([orgId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model RecordVersion {
+  id         String   @id @default(cuid())
+  entityType String // "Expense", "DailySheet", "Invoice"…
+  entityId   String
+  version    Int
+  data       String // full JSON snapshot before change
+  actorId    String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@unique([entityType, entityId, version])
+  @@index([entityType, entityId])
+}
+
+// ── Settings (Part 16) ──────────────────────────────────────────────────────
+
+model Setting {
+  id        String   @id @default(cuid())
+  orgId     String
+  key       String // "signatories", "expenseCategories", "paymentMethods"…
+  value     String   @default("{}") // JSON
+  updatedAt DateTime @updatedAt
+
+  org Organization @relation(fields: [orgId], references: [id])
+
+  @@unique([orgId, key])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 5 — Mining Operations: Machines, Operators, Drivers, Trucks, Sheets
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Machine {
+  id        String    @id @default(cuid())
+  siteId    String
+  code      String // "DX140"
+  name      String    @default("")
+  kind      String    @default("EXCAVATOR") // EXCAVATOR | LOADER | DRILL | OTHER (extensible)
+  status    String    @default("ACTIVE") // ACTIVE | MAINTENANCE | RETIRED
+  notes     String    @default("")
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  site        Site          @relation(fields: [siteId], references: [id])
+  excavatorLogs ExcavatorLog[]
+
+  @@index([siteId, kind])
+}
+
+model Operator {
+  id        String    @id @default(cuid())
+  siteId    String
+  name      String
+  phone     String    @default("")
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([siteId])
+}
+
+model Driver {
+  id        String    @id @default(cuid())
+  siteId    String
+  name      String
+  phone     String    @default("")
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  site   Site    @relation(fields: [siteId], references: [id])
+  trucks Truck[]
+
+  @@index([siteId])
+}
+
+model Truck {
+  id          String    @id @default(cuid())
+  siteId      String
+  number      String // "TLB-708"
+  capacityTons Int?
+  driverId    String?
+  status      String    @default("ACTIVE")
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  site      Site        @relation(fields: [siteId], references: [id])
+  driver    Driver?     @relation(fields: [driverId], references: [id])
+  dumperLogs DumperLog[]
+
+  @@index([siteId])
+}
+
+// Configurable rates with effective dates & site specificity (Part 5)
+model RateConfig {
+  id            String   @id @default(cuid())
+  siteId        String
+  type          String // RENT | CHALLAN
+  amountPaisa   Int // 200000 = PKR 2,000
+  effectiveFrom DateTime // rate history (Part 5)
+  createdAt     DateTime @default(now())
+  createdBy     String?
+
+  site Site @relation(fields: [siteId], references: [id])
+
+  @@index([siteId, type, effectiveFrom])
+}
+
+// Daily working sheet header (one per site/date/shift)
+model DailySheet {
+  id        String    @id @default(cuid())
+  orgId     String
+  siteId    String
+  date      String // yyyy-mm-dd (local site date)
+  shift     String    @default("DAY") // DAY | NIGHT
+  status    String    @default("SUBMITTED") // DRAFT | SUBMITTED | APPROVED
+  clientUuid String?  @unique // offline idempotency (Part 11)
+  revision  Int       @default(1)
+
+  // Configurable signatories (Part 5) — defaults per template
+  fariqAwal    String  @default("")
+  fariqDom     String  @default("")
+  supervisor   String  @default("")
+  operatorSign String  @default("")
+  notes        String  @default("")
+
+  enteredById  String?
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  org         Organization  @relation(fields: [orgId], references: [id])
+  site        Site          @relation(fields: [siteId], references: [id])
+  enteredBy   User?         @relation("SheetEnteredBy", fields: [enteredById], references: [id])
+  approvedBy  User?         @relation("SheetApprovedBy", fields: [approvedById], references: [id])
+  excavatorLogs ExcavatorLog[]
+  dumperLogs    DumperLog[]
+
+  @@unique([siteId, date, shift])
+  @@index([orgId, date])
+}
+
+model ExcavatorLog {
+  id               String  @id @default(cuid())
+  sheetId          String
+  machineId        String?
+  machineCode      String  @default("") // denormalised for exports
+  operatorName     String  @default("")
+  startTime        String  @default("") // "HH:MM"
+  closeTime        String  @default("")
+  totalMinutes     Int     @default(0) // overnight-safe computed (Part 5)
+  dieselLtr        Int     @default(0)
+  breakdownMinutes Int     @default(0)
+  workType         String  @default("LOADING") // LOADING | CUTTING
+  remarks          String  @default("")
+  sortOrder        Int     @default(0)
+
+  sheet   DailySheet @relation(fields: [sheetId], references: [id])
+  machine Machine?   @relation(fields: [machineId], references: [id])
+
+  @@index([sheetId])
+  @@index([machineId])
+}
+
+model DumperLog {
+  id           String @id @default(cuid())
+  sheetId      String
+  truckId      String?
+  truckNumber  String @default("")
+  driverName   String @default("")
+  trips        Int    @default(0)
+  timeIn       String @default("")
+  timeOut      String @default("")
+  tonnageTons  Int    @default(0)
+  rentRatePaisa   Int @default(0) // rate snapshot at entry time
+  challanRatePaisa Int @default(0)
+  rentTotalPaisa   Int @default(0) // trips × rent
+  challanTotalPaisa Int @default(0) // trips × challan
+  grandTotalPaisa  Int @default(0) // rent + challan
+  sortOrder    Int    @default(0)
+
+  sheet DailySheet @relation(fields: [sheetId], references: [id])
+  truck Truck?     @relation(fields: [truckId], references: [id])
+
+  @@index([sheetId])
+  @@index([truckId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 6 — Expense ledger (independent module)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Expense {
+  id          String    @id @default(cuid())
+  orgId       String
+  siteId      String
+  date        String // yyyy-mm-dd
+  method      String    @default("CASH") // CASH | BANK | CHEQUE | OTHER
+  paidTo      String    @default("")
+  category    String    @default("OTHER") // Diesel / Salaries / … (configurable)
+  description String    @default("")
+  amountPaisa Int
+  reference   String    @default("")
+  enteredById String?
+  approvedById String?
+  status      String    @default("APPROVED") // PENDING | APPROVED | REJECTED
+  clientUuid  String?   @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime? // soft delete (Part 10)
+
+  org        Organization @relation(fields: [orgId], references: [id])
+  site       Site         @relation(fields: [siteId], references: [id])
+  enteredBy  User?        @relation("ExpenseEnteredBy", fields: [enteredById], references: [id])
+  approvedBy User?        @relation("ExpenseApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([orgId, date])
+  @@index([siteId, category])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 7 — Accounting: income, parties, invoices, accounts, double-entry
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Income {
+  id           String   @id @default(cuid())
+  orgId        String
+  siteId       String
+  date         String
+  customerId   String?
+  customerName String   @default("")
+  method       String   @default("CASH")
+  description  String   @default("")
+  amountPaisa  Int
+  reference    String   @default("")
+  enteredById  String?
+  status       String   @default("APPROVED")
+  clientUuid   String?  @unique
+  createdAt    DateTime @default(now())
+  deletedAt    DateTime?
+
+  org        Organization @relation(fields: [orgId], references: [id])
+  site       Site         @relation(fields: [siteId], references: [id])
+  customer   Customer?    @relation(fields: [customerId], references: [id])
+  enteredBy  User?        @relation(fields: [enteredById], references: [id])
+
+  @@index([orgId, date])
+}
+
+model Supplier {
+  id        String    @id @default(cuid())
+  orgId     String
+  siteId    String?
+  name      String
+  contact   String    @default("")
+  phone     String    @default("")
+  email     String    @default("")
+  address   String    @default("")
+  notes     String    @default("")
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  org         Organization @relation("SupplierOrg", fields: [orgId], references: [id])
+  site        Site?        @relation(fields: [siteId], references: [id])
+  invoices    Invoice[]
+
+  @@index([orgId])
+}
+
+model Customer {
+  id        String    @id @default(cuid())
+  orgId     String
+  siteId    String?
+  name      String
+  contact   String    @default("")
+  phone     String    @default("")
+  email     String    @default("")
+  notes     String    @default("")
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  orgRef     Organization @relation("CustomerOrg", fields: [orgId], references: [id])
+  site       Site?        @relation(fields: [siteId], references: [id])
+  incomes    Income[]
+  invoices   Invoice[]
+
+  @@index([orgId])
+}
+
+// Unified invoice model: kind=PAYABLE → accounts payable (we owe supplier)
+//                       kind=RECEIVABLE → accounts receivable (customer owes us)
+model Invoice {
+  id             String    @id @default(cuid())
+  orgId          String
+  siteId         String
+  kind           String // PAYABLE | RECEIVABLE
+  supplierId     String?
+  customerId     String?
+  number         String    @default("")
+  description    String    @default("")
+  issueDate      String
+  dueDate        String?
+  amountPaisa    Int
+  paidPaisa      Int       @default(0)
+  status         String    @default("OPEN") // OPEN | PARTIAL | PAID | CANCELLED
+  clientUuid     String?   @unique
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  org      Organization @relation(fields: [orgId], references: [id])
+  site     Site         @relation(fields: [siteId], references: [id])
+  supplier Supplier?    @relation(fields: [supplierId], references: [id])
+  customer Customer?    @relation(fields: [customerId], references: [id])
+
+  @@index([orgId, kind, status])
+}
+
+// Cash & bank accounts (Part 7.5)
+model FinancialAccount {
+  id                 String   @id @default(cuid())
+  orgId              String
+  name               String // "Main Cash", "Meezan Bank current"
+  kind               String   @default("CASH") // CASH | BANK
+  bankName           String   @default("")
+  accountNumber      String   @default("")
+  openingBalancePaisa Int     @default(0)
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  deletedAt          DateTime?
+
+  org          Organization @relation(fields: [orgId], references: [id])
+  ledgerLines  LedgerLine[]
+  journalLines JournalLine[]
+
+  @@index([orgId, kind])
+}
+
+// General ledger — every posted financial transaction gets balanced lines
+// (double-entry, Part 7.6). debitPaisa - creditPaisa per account.
+model JournalEntry {
+  id         String   @id @default(cuid())
+  orgId      String
+  date       String
+  memo       String   @default("")
+  refType    String   @default("") // "Expense" | "Income" | "Invoice" | "Manual"…
+  refId      String?
+  posted     Boolean  @default(true)
+  enteredById String?
+  clientUuid String?  @unique
+  createdAt  DateTime @default(now())
+  deletedAt  DateTime?
+
+  org   Organization @relation(fields: [orgId], references: [id])
+  lines JournalLine[]
+
+  @@index([orgId, date])
+}
+
+model JournalLine {
+  id          String @id @default(cuid())
+  entryId     String
+  accountCode String // "CASH", "BANK:<accountId>", "EXPENSE:<category>",
+                     // "INCOME", "AP", "AR", "EQUITY" (chart of accounts)
+  accountId   String?
+  debitPaisa  Int    @default(0)
+  creditPaisa Int    @default(0)
+
+  entry   JournalEntry      @relation(fields: [entryId], references: [id])
+  account FinancialAccount? @relation(fields: [accountId], references: [id])
+
+  @@index([entryId])
+  @@index([accountCode])
+}
+
+// Convenience double-entry line linked to a financial account balance
+model LedgerLine {
+  id          String   @id @default(cuid())
+  orgId       String
+  accountId   String
+  date        String
+  debitPaisa  Int      @default(0)
+  creditPaisa Int      @default(0)
+  description String   @default("")
+  refType     String   @default("")
+  refId       String?
+  enteredById String?
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  org       Organization     @relation(fields: [orgId], references: [id])
+  account   FinancialAccount @relation(fields: [accountId], references: [id])
+  enteredBy User?            @relation(fields: [enteredById], references: [id])
+
+  @@index([accountId, date])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 10 — Toolkit: Journal diary, Notes, Reminders, Notifications
+// ─────────────────────────────────────────────────────────────────────────────
+
+model JournalDiary {
+  id        String   @id @default(cuid())
+  orgId     String
+  siteId    String
+  userId    String?
+  date      String
+  text      String
+  clientUuid String? @unique
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+
+  org  Organization @relation(fields: [orgId], references: [id])
+  site Site         @relation(fields: [siteId], references: [id])
+  user User?        @relation(fields: [userId], references: [id])
+
+  @@index([siteId, date])
+}
+
+model Note {
+  id        String    @id @default(cuid())
+  orgId     String
+  siteId    String?
+  userId    String?
+  text      String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  org  Organization @relation(fields: [orgId], references: [id])
+  site Site?        @relation(fields: [siteId], references: [id])
+  user User?        @relation(fields: [userId], references: [id])
+
+  @@index([orgId, createdAt])
+}
+
+model Reminder {
+  id          String    @id @default(cuid())
+  orgId       String
+  siteId      String?
+  userId      String?
+  title       String
+  time        String // "HH:MM"
+  repeat      String    @default("once") // once | daily | weekdays
+  tone        String    @default("chime")
+  kind        String    @default("CUSTOM") // SHIFT | MAINTENANCE | PAYMENT | DEADLINE | CUSTOM
+  dueDate     String? // for "once" reminders
+  enabled     Boolean   @default(true)
+  lastFiredAt DateTime?
+  snoozeUntil DateTime?
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  org  Organization @relation(fields: [orgId], references: [id])
+  site Site?        @relation(fields: [siteId], references: [id])
+  user User?        @relation(fields: [userId], references: [id])
+
+  @@index([userId, enabled])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  orgId     String
+  userId    String? // null = broadcast to org
+  title     String
+  body      String    @default("")
+  kind      String    @default("INFO")
+  link      String    @default("")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([userId, readAt])
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  orgId      String
+  entityType String
+  entityId   String
+  filename   String
+  mime       String
+  sizeBytes  Int      @default(0)
+  data       Bytes? // small receipts stored inline (libSQL BLOB)
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 11 — Synchronization metadata (offline-first idempotency)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SyncRecord {
+  id          String   @id @default(cuid())
+  orgId       String
+  entityType  String
+  clientUuid  String   @unique // stable UUID generated on device
+  serverId    String
+  status      String   @default("SYNCED") // SYNCED | CONFLICT
+  conflictData String? // JSON of server state when conflict detected
+  syncedAt    DateTime @default(now())
+
+  @@index([orgId, entityType])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PART 17 — Legacy MineSheet records (migrated, never destroyed)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SheetEntry {
+  id         String   @id @default(cuid())
+  type       String // "mining" | "expense"
+  title      String
+  data       String // full form payload JSON
+  createdAt  DateTime @default(now())
+  orgId      String?
+  siteId     String?
+  migratedAt DateTime?
+
+  @@index([createdAt])
+}
